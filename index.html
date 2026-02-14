@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;500&family=Caveat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #ff4d6d; --bg: #fff5f7; }
+        body { margin: 0; font-family: 'Kanit', sans-serif; background: var(--bg); overflow: hidden; touch-action: manipulation; }
+        .page { display: none; height: 100vh; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; }
+        .active { display: flex; }
+
+        /* --- หน้า 1: จดหมายบินหนี --- */
+        .envelope-container { position: absolute; width: 160px; height: 110px; background: #fff; border-radius: 0 0 12px 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); cursor: pointer; transition: all 0.4s ease; z-index: 100; }
+        .envelope-container::before { content: ""; position: absolute; top: -55px; left: 0; border-left: 80px solid transparent; border-right: 80px solid transparent; border-bottom: 56px solid #fff; }
+        .heart-seal { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 30px; z-index: 10; }
+        .fly-away-final { animation: flyOut 1s forwards ease-in; pointer-events: none; }
+        @keyframes flyOut { 100% { transform: translateY(-800px) scale(0); opacity: 0; } }
+
+        /* --- หน้า 2: หัวใจเติมสี --- */
+        .heart-loader-bg { position: relative; width: 180px; height: 160px; background: #ddd; clip-path: path('M90,150 C90,150 10,100 10,50 C10,20 50,10 90,45 C130,10 170,20 170,50 C170,100 90,150 90,150 Z'); margin-bottom: 20px; }
+        .heart-fill-level { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; background: var(--primary); transition: height 0.4s; }
+
+        /* --- หน้า 3: ขูดรูป (ปรับปรุงการซ่อนรูป) --- */
+        .scratch-box { position: relative; width: 280px; height: 280px; border: 8px solid #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); background: #eee; overflow: hidden; }
+        #scratchCanvas { position: absolute; top: 0; left: 0; z-index: 2; touch-action: none; cursor: crosshair; }
+        /* ตั้งค่าเริ่มต้นให้รูปจางไว้ก่อน */
+        .secret-img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; z-index: 1; opacity: 0; transition: opacity 0.3s; }
+
+        /* --- หน้า 4: ห้องเก็บรูป --- */
+        .room { width: 100%; height: 100%; background: url('https://i.ibb.co/RGjxHKm4/4-E2-ED5-FD-CC5-A-4-C07-8-BCA-31-E4-C84-D58-C7.png') center/cover; position: relative; }
+        .item { position: absolute; width: 60px; height: 60px; border: 3px solid white; border-radius: 8px; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .inventory { position: absolute; bottom: 20px; width: 90%; height: 80px; background: rgba(255,255,255,0.9); border-radius: 20px; left: 50%; transform: translateX(-50%); display: flex; justify-content: space-evenly; align-items: center; border: 2px solid #ffb3c1; }
+        .slot { width: 50px; height: 50px; background: #fff; border-radius: 10px; border: 1px dashed var(--primary); overflow: hidden; }
+        
+        @keyframes zoomInCollect {
+            0% { transform: scale(1); }
+            50% { transform: scale(3) translate(-50%, -50%); position: fixed; top: 50%; left: 50%; z-index: 1000; }
+            100% { transform: scale(0.1) translate(0, 1000px); opacity: 0; }
+        }
+        .collecting { animation: zoomInCollect 1.2s forwards; }
+
+        button { padding: 12px 30px; border: none; background: var(--primary); color: white; border-radius: 50px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <section id="step1" class="page active">
+        <h2 id="msg1" style="position: absolute; top: 15%; color: var(--primary); font-family: 'Caveat'; font-size: 35px;">เค้ามีจดหมายมาให้งับ 💌</h2>
+        <div class="envelope-container" id="mainEnv" style="top: 50%; left: 50%; transform: translate(-50%, -50%);" onclick="handleEnvClick()">
+            <div class="heart-seal">❤️</div>
+        </div>
+    </section>
+
+    <section id="step2" class="page">
+        <h2 style="font-family: 'Caveat'; font-size: 35px; color: var(--primary);">เราคุยกันมา <span id="daysCount">0</span> วันแน้วว</h2>
+        <div class="heart-loader-bg"><div id="heartFill" class="heart-fill-level"></div></div>
+        <div id="percentText" style="font-weight: bold; color: var(--primary);">0%</div>
+        <button onclick="fillHeart()">เติมหัวใจให้เต็มเยย ❤️</button>
+    </section>
+
+    <section id="step3" class="page">
+        <h2 style="color: var(--primary); font-family: 'Caveat'; font-size: 30px;">ขูดรูปจิ</h2>
+        <div class="scratch-box">
+            <img src="https://i.ibb.co/jPdYx85M/000050.jpg" id="mySecretImg" class="secret-img">
+            <canvas id="scratchCanvas"></canvas>
+        </div>
+        <p style="margin-top: 15px; font-size: 14px; color: #888;">ใช้นิ้วขูดแผ่นสีเทาออกนะ</p>
+    </section>
+
+    <section id="step4" class="page" style="padding:0;">
+        <div class="room">
+            <div style="padding: 15px; background: rgba(255,255,255,0.7); font-weight: bold; text-align: center;">เก็บรูป 5 ใบลงกระเป๋า! 📸</div>
+            <img class="item" style="top: 20%; left: 10%;" src="https://i.ibb.co/FbLrV71K/IMG-7771.jpg" onclick="handleCollect(this, 0)">
+            <img class="item" style="top: 40%; right: 15%;" src="https://i.ibb.co/jvCT5cFP/6885165-E-1629-4803-A72-C-C935-A8-FF87-ED.jpg" onclick="handleCollect(this, 1)">
+            <img class="item" style="bottom: 30%; left: 20%;" src="https://i.ibb.co/ynxpMvK8/IMG-6849.jpg" onclick="handleCollect(this, 2)">
+            <img class="item" style="top: 60%; left: 50%;" src="https://i.ibb.co/20jSnMKh/IMG-8182.jpg" onclick="handleCollect(this, 3)">
+            <img class="item" style="bottom: 20%; right: 10%;" src="https://i.ibb.co/MkfJ549g/photostrip.jpg" onclick="handleCollect(this, 4)">
+            
+            <div class="inventory">
+                <div class="slot" id="slot0"></div><div class="slot" id="slot1"></div><div class="slot" id="slot2"></div><div class="slot" id="slot3"></div><div class="slot" id="slot4"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="step5" class="page">
+        <div style="width: 80%; background: #fff; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-top: 5px solid var(--primary); text-align: center;">
+            <h1 style="color: var(--primary); font-family: 'Caveat';">Happy Valentine!</h1>
+            <p>เค้าดีใจนะที่มีเธอเข้ามาในชีวิตนะ ขอบคุณเธอที่ยังอยู่ข้างกัน อยู่ด้วยกันแบบนี้ไปนานๆเลยย รักเธอที่สุดงับ ❤️</p>
+        </div>
+    </section>
+
+    <script>
+        function nextPage(n) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            const next = document.getElementById('step' + n);
+            if(next) {
+                next.classList.add('active');
+                if(n === 3) { initScratch(); } 
+            }
+        }
+
+        let runCount = 0;
+        function handleEnvClick() {
+            const env = document.getElementById('mainEnv');
+            if (runCount < 3) {
+                env.style.top = (Math.random() * 50 + 25) + '%';
+                env.style.left = (Math.random() * 50 + 25) + '%';
+                runCount++;
+            } else {
+                env.classList.add('fly-away-final');
+                setTimeout(() => nextPage(2), 1000);
+            }
+        }
+
+        const start = new Date("2025-02-01"); // แก้ไขวันที่ตรงนี้
+        setInterval(() => {
+            document.getElementById('daysCount').innerText = Math.floor((new Date() - start) / (1000*60*60*24));
+        }, 1000);
+
+        let love = 0;
+        function fillHeart() {
+            love += 25; if(love > 100) love = 100;
+            document.getElementById('heartFill').style.height = love + '%';
+            document.getElementById('percentText').innerText = love + '%';
+            if(love >= 100) setTimeout(() => nextPage(3), 800);
+        }
+
+        // --- แก้ไข Logic การขูดเพื่อไม่ให้เห็นรูปก่อน ---
+        function initScratch() {
+            const canvas = document.getElementById('scratchCanvas');
+            const img = document.getElementById('mySecretImg');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 280; canvas.height = 280;
+            
+            // 1. วาดแผ่นสีเทาทับก่อนเลย
+            ctx.fillStyle = "#c0c0c0";
+            ctx.fillRect(0, 0, 280, 280);
+            
+            // 2. พอวาดเสร็จ ค่อยสั่งให้รูปภาพ (ที่อยู่ข้างหลัง) แสดงตัวขึ้นมา
+            img.style.opacity = "1";
+            
+            let isDrawing = false;
+            let done = false;
+
+            function scratch(e) {
+                if(done) return;
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+                const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+                
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                ctx.arc(x, y, 35, 0, Math.PI * 2);
+                ctx.fill();
+
+                if(Math.random() > 0.9) {
+                    const data = ctx.getImageData(0,0,280,280).data;
+                    let count = 0;
+                    for(let i=3; i<data.length; i+=4) if(data[i] === 0) count++;
+                    if(count / (280*280) > 0.5) {
+                        done = true; canvas.style.transition = "opacity 0.5s";
+                        canvas.style.opacity = "0";
+                        setTimeout(() => nextPage(4), 1000);
+                    }
+                }
+            }
+
+            canvas.addEventListener('mousedown', () => isDrawing = true);
+            window.addEventListener('mouseup', () => isDrawing = false);
+            canvas.addEventListener('mousemove', (e) => { if(isDrawing) scratch(e); });
+            canvas.addEventListener('touchstart', (e) => { isDrawing = true; scratch(e); });
+            canvas.addEventListener('touchmove', (e) => { e.preventDefault(); scratch(e); });
+        }
+
+        let collected = 0;
+        function handleCollect(el, idx) {
+            if(el.classList.contains('collecting')) return;
+            el.classList.add('collecting');
+            setTimeout(() => {
+                const slot = document.getElementById('slot' + idx);
+                slot.innerHTML = `<img src="${el.src}" style="width:100%; height:100%; object-fit:cover;">`;
+                collected++;
+                if(collected >= 5) setTimeout(() => nextPage(5), 1000);
+            }, 1100);
+        }
+    </script>
+</body>
+</html>
